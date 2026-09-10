@@ -1,18 +1,37 @@
 # 60 GHz Radar Gesture Recognition Interface
 
-Embedded gesture-recognition firmware built around an **Infineon PSoC 6 AI Evaluation Kit** and **XENSIV BGT60TR13C 60 GHz radar**. The project adapts Infineon's DEEPCRAFT radar-deployment example for use as an input subsystem in a larger embedded system.
+Embedded gesture-recognition firmware built around an **Infineon PSoC 6 AI Evaluation Kit** and **XENSIV BGT60TR13C 60 GHz radar**. This work was developed as a gesture-input subsystem for **Project Infineon-X**, a larger team-built assistive facial-recognition platform.
 
-The firmware performs radar-based gesture classification on the PSoC 6 and exposes detected events to external hardware through **GPIO** and **UART**, allowing the radar board to act as a self-contained gesture trigger rather than only displaying inference results locally. In addition to integrating the reference model, I also trained the radar system to recognize a **custom swipe gesture** using DEEPCRAFT Studio and deployed the resulting model to the PSoC.
+The firmware performs radar-based gesture classification on the PSoC 6 and exposes detected events to external hardware through **GPIO** and **UART**, allowing the radar board to act as a self-contained gesture trigger rather than only displaying inference results locally. I also extended the sensing behavior by collecting radar data and training a **custom swipe gesture** in DEEPCRAFT Studio, then deploying the resulting model to the PSoC.
 
-> This repository is based on Infineon's [`mtb-example-ml-deepcraft-deploy-radar`](https://github.com/Infineon/mtb-example-ml-deepcraft-deploy-radar) example. The upstream project provides the radar acquisition and DEEPCRAFT inference framework; this repository contains modifications made for integration with a larger embedded project.
+> This repository is based on Infineon's [`mtb-example-ml-deepcraft-deploy-radar`](https://github.com/Infineon/mtb-example-ml-deepcraft-deploy-radar) example. The upstream project provides the radar acquisition and DEEPCRAFT inference framework; this repository contains my modifications for system integration and custom gesture recognition.
 
-[View the portfolio case study →](https://firefly10000001.github.io/projects/radar-gesture.html)
+- [View the portfolio case study →](https://firefly10000001.github.io/projects/radar-gesture.html)
+- [View the full Project Infineon-X repository →](https://github.com/Infineon-X/infineon-x)
+
+---
+
+## Project Context: Infineon-X
+
+This radar subsystem was one component of **Project Infineon-X**, an end-to-end facial-recognition and control platform developed by a six-person team.
+
+The larger project includes:
+
+- a facial-recognition backend and model-training workflow,
+- a Flask API for recognition and health checks,
+- single-board-computer client software for image capture and continuous operation,
+- a web/dashboard frontend, and
+- embedded hardware interfaces, including this radar-based gesture input subsystem.
+
+My radar work was intended to give the larger system a simple, hands-free physical input. Rather than sending raw radar measurements into the main application stack, the PSoC performs acquisition and gesture inference locally and emits compact events that other hardware or software can consume.
+
+This separation keeps radar-specific processing isolated from the rest of the system while allowing gesture behavior to be changed through firmware and ML-model updates.
 
 ---
 
 ## Project Overview
 
-The goal of this project was to turn an existing radar gesture-classification demo into a practical interface for another embedded controller.
+The goal of the radar subsystem was to turn an existing radar gesture-classification demo into a practical system input for Project Infineon-X.
 
 The Infineon example already demonstrates how to:
 
@@ -38,7 +57,7 @@ My work on this repository focused on adapting and extending the reference imple
 - Collected and labeled radar data for a **custom swipe gesture**.
 - Trained and exported a new DEEPCRAFT gesture-classification model that included the swipe gesture.
 - Deployed the custom model to the PSoC and tested swipe recognition on the physical radar hardware.
-- Tested the radar-based gesture trigger as part of a larger embedded-system workflow.
+- Integrated the radar-based trigger into the broader Project Infineon-X system concept.
 
 The underlying radar acquisition and DEEPCRAFT inference framework originated from the Infineon reference project linked above.
 
@@ -54,13 +73,13 @@ flowchart LR
     D --> E[Gesture classification]
     E --> F[GPIO trigger]
     E --> G[UART event output]
-    F --> H[External system]
+    F --> H[Project Infineon-X]
     G --> H
 ```
 
 At a high level, the radar sensor supplies frames to the PSoC 6 over SPI. The embedded inference pipeline evaluates the incoming data and assigns confidence scores to supported gestures. When the application identifies a relevant gesture, the modified firmware converts the classification into an external GPIO/UART event.
 
-This keeps the time-sensitive sensing and ML inference local to the PSoC while giving the rest of the system a much simpler interface.
+This keeps the time-sensitive sensing and ML inference local to the PSoC while giving the rest of Project Infineon-X a much simpler interface.
 
 ---
 
@@ -103,6 +122,8 @@ Gesture confidence scores
 Gesture decision
     ↓
 GPIO + UART event
+    ↓
+Project Infineon-X
 ```
 
 The model files in `models/` can be replaced with compatible models generated by DEEPCRAFT Studio, although changes to the data-feeding pipeline may be required for models with different frame rates, input shapes, or memory requirements.
@@ -111,7 +132,7 @@ The model files in `models/` can be replaced with compatible models generated by
 
 ## Custom Gesture Training: Swipe
 
-The stock Infineon example demonstrates gestures such as push and circle. For the larger project, I needed a gesture that better matched the intended interaction, so I trained the system to recognize a **swipe** as an additional gesture class.
+The stock Infineon example demonstrates gestures such as push and circle. For Project Infineon-X, I wanted an interaction that better matched the intended control behavior, so I trained the system to recognize a **swipe** as an additional gesture class.
 
 The training workflow was:
 
@@ -124,7 +145,7 @@ The training workflow was:
 7. **Flash and test on hardware** — The updated firmware was programmed onto the PSoC 6 and tested with real swipe gestures in front of the radar.
 8. **Iterate on the dataset/model** — Recognition behavior was evaluated on the physical system, with additional training examples or model revisions used as needed to improve the distinction between gestures.
 
-This was important because it demonstrated that the radar portion of the project was not limited to the gesture classes supplied with the vendor demo. The sensing pipeline could be adapted to the interaction requirements of the larger system by collecting application-specific data and retraining the classifier.
+This demonstrated that the radar subsystem was not limited to the gesture classes supplied with the vendor demo. Its sensing behavior could be adapted to the needs of the larger project by collecting application-specific data and retraining the classifier.
 
 ### Why retraining was necessary
 
@@ -152,6 +173,8 @@ Build + flash PSoC 6
 Test real-time swipe recognition
         ↓
 GPIO / UART event
+        ↓
+Project Infineon-X
 ```
 
 Keeping the acquisition firmware and hardware configuration consistent between data collection and deployment helps ensure that the data presented to the embedded model resembles the data it saw during training.
@@ -227,7 +250,7 @@ During development, the system can be observed at several points:
 1. **Radar/inference output** — verify that the expected gesture class, including the custom swipe class, is being detected.
 2. **UART output** — confirm that the intended event data is transmitted after detection.
 3. **GPIO output** — observe the output pin using a logic analyzer, oscilloscope, or receiving controller.
-4. **Receiving system** — verify that the downstream hardware responds correctly to the event.
+4. **Receiving system** — verify that the downstream Project Infineon-X hardware/software responds correctly to the event.
 
 Breaking the pipeline into these stages makes it easier to distinguish a model-classification problem from an interface or downstream-system problem.
 
@@ -239,7 +262,7 @@ For custom gestures, testing also feeds back into model development. False posit
 
 ### Why perform inference on the PSoC?
 
-Keeping radar processing and classification on the sensor-side microcontroller means the rest of the system does not need to process raw radar data. Instead, it sees a small, well-defined event interface.
+Keeping radar processing and classification on the sensor-side microcontroller means the rest of Project Infineon-X does not need to process raw radar data. Instead, it sees a small, well-defined event interface.
 
 This reduces:
 
@@ -277,10 +300,19 @@ This repository is currently a project integration/prototype rather than a produ
 - measuring end-to-end trigger latency,
 - expanding the custom training dataset across different users, gesture speeds, distances, and orientations,
 - building a repeatable validation dataset for comparing model revisions,
-- adding automated or repeatable interface tests, and
-- documenting the exact external GPIO pinout and electrical interface.
+- adding automated or repeatable interface tests,
+- documenting the exact external GPIO pinout and electrical interface, and
+- documenting the complete path from a detected gesture through the downstream Project Infineon-X behavior.
 
 These measurements would make it easier to compare firmware and model revisions quantitatively rather than evaluating them only through manual testing.
+
+---
+
+## Related Repositories
+
+- [Project Infineon-X — full team system](https://github.com/Infineon-X/infineon-x)
+- [Infineon-X GitHub organization](https://github.com/Infineon-X)
+- [Infineon DEEPCRAFT Radar Deployment Example](https://github.com/Infineon/mtb-example-ml-deepcraft-deploy-radar)
 
 ---
 
@@ -292,6 +324,6 @@ This work is derived from Infineon's **DEEPCRAFT Studio Deploy Model: Radar** co
 - [DEEPCRAFT Studio](https://www.imagimob.com/studio)
 - [Infineon ModusToolbox](https://www.infineon.com/modustoolbox)
 
-The reference implementation provides the PSoC 6 radar acquisition, inference framework, example model, and associated support code. The modifications in this repository focus on adapting that example to operate as a gesture-trigger interface within a larger embedded system and extending the classifier with an application-specific swipe gesture.
+The reference implementation provides the PSoC 6 radar acquisition, inference framework, example model, and associated support code. The modifications in this repository focus on adapting that example to operate as a gesture-trigger interface within Project Infineon-X and extending the classifier with an application-specific swipe gesture.
 
 See the repository's `LICENSE` file for licensing information.
