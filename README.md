@@ -1,303 +1,236 @@
-# DEEPCRAFT&trade; Studio Deploy Model: Radar
+# 60 GHz Radar Gesture Recognition Interface
 
-This code example demonstrates how to deploy a Machine Learning (ML) model generated from [DEEPCRAFT&trade; Studio](https://www.imagimob.com/studio) on PSOC&trade; 6 MCU family devices.
+Embedded gesture-recognition firmware built around an **Infineon PSoC 6 AI Evaluation Kit** and **XENSIV BGT60TR13C 60 GHz radar**. The project adapts Infineon's DEEPCRAFT radar-deployment example for use as an input subsystem in a larger embedded system.
 
-The code example collects radar data from the XENSIV&trade; 60 GHz BGT60TR13C sensor, which is then sent to the ML model to detect specific gestures, such as push or circle. It uses the *model.c/h* files generated from within DEEPCRAFT&trade; Studio directly. New models based on the Gesture Detection project can be dropped into the project as-is.
+The firmware performs radar-based gesture classification on the PSoC 6 and exposes detected events to external hardware through **GPIO** and **UART**, allowing the radar board to act as a self-contained gesture trigger rather than only displaying inference results locally.
 
-> **Note:** This example does not use the ModusToolbox&trade; Machine Learning Configurator or any device-specific optimizations.
+> This repository is based on Infineon's [`mtb-example-ml-deepcraft-deploy-radar`](https://github.com/Infineon/mtb-example-ml-deepcraft-deploy-radar) example. The upstream project provides the radar acquisition and DEEPCRAFT inference framework; this repository contains modifications made for integration with a larger embedded project.
 
-[View this README on GitHub.](https://github.com/Infineon/mtb-example-ml-deepcraft-deploy-radar)
+[View the portfolio case study →](https://firefly10000001.github.io/projects/radar-gesture.html)
 
-[Provide feedback on this code example.](https://cypress.co1.qualtrics.com/jfe/form/SV_1NTns53sK2yiljn?Q_EED=eyJVbmlxdWUgRG9jIElkIjoiQ0UyNDE0MTkiLCJTcGVjIE51bWJlciI6IjAwMi00MTQxOSIsIkRvYyBUaXRsZSI6IkRFRVBDUkFGVCZ0cmFkZTsgU3R1ZGlvIERlcGxveSBNb2RlbDogUmFkYXIiLCJyaWQiOiJqYWluaCIsIkRvYyB2ZXJzaW9uIjoiMS4wLjAiLCJEb2MgTGFuZ3VhZ2UiOiJFbmdsaXNoIiwiRG9jIERpdmlzaW9uIjoiTUNEIiwiRG9jIEJVIjoiSUNXIiwiRG9jIEZhbWlseSI6IlBTT0MifQ==)
+---
 
+## Project Overview
 
-## Requirements
+The goal of this project was to turn an existing radar gesture-classification demo into a practical interface for another embedded controller.
 
-- [ModusToolbox&trade;](https://www.infineon.com/modustoolbox) v3.4 or later (tested with v3.4)
-- Board support package (BSP) minimum required version: 4.0.0
-- Programming language: C
-- Associated parts: All [PSOC&trade; 6 MCU](https://www.infineon.com/cms/en/product/microcontroller/32-bit-psoc-arm-cortex-microcontroller/psoc-6-32-bit-arm-cortex-m4-mcu) parts
+The Infineon example already demonstrates how to:
 
+- acquire data from the XENSIV 60 GHz radar sensor,
+- feed radar frames into a DEEPCRAFT-generated machine-learning model,
+- classify gestures such as **push** and **circle**, and
+- report inference results over the debug interface.
 
-## Supported toolchains (make variable 'TOOLCHAIN')
+For the larger system, simply printing classification results was not enough. A detected gesture needed to become a usable hardware/software event that other system components could react to.
 
-- GNU Arm&reg; Embedded Compiler v11.3.1 (`GCC_ARM`) – Default value of `TOOLCHAIN`
+The firmware was therefore modified to provide external signaling through both a digital GPIO output and a UART data stream.
 
+---
 
-## Supported kits (make variable 'TARGET')
+## My Contributions
 
-- [PSOC&trade; 6 AI Evaluation Kit](https://www.infineon.com/CY8CKIT-062S2-AI) (`CY8CKIT-062S2-AI`) – Default value of `TARGET`
+My work on this repository focused on adapting the reference implementation for system-level integration.
 
+- Added **GPIO signaling** in response to gesture detections.
+- Added **binary UART output** so detected gesture events can be consumed by another processor or controller.
+- Configured the required PSoC GPIO resources for the external interface.
+- Integrated the new signaling behavior into the existing radar inference loop.
+- Tested the radar-based gesture trigger as part of a larger embedded-system workflow.
 
-## Hardware setup
+The underlying radar acquisition and DEEPCRAFT inference implementation originated from the Infineon reference project linked above.
 
-This example uses the board's default configuration. See the kit user guide to ensure that the board is configured correctly.
+---
 
+## System Architecture
 
-## Software setup
+```mermaid
+flowchart LR
+    A[XENSIV BGT60TR13C\n60 GHz Radar] -->|SPI| B[PSoC 6]
+    B --> C[Radar frame acquisition]
+    C --> D[DEEPCRAFT ML inference]
+    D --> E[Gesture classification]
+    E --> F[GPIO trigger]
+    E --> G[UART event output]
+    F --> H[External system]
+    G --> H
+```
 
-See the [ModusToolbox&trade; tools package installation guide](https://www.infineon.com/ModusToolboxInstallguide) for information about installing and configuring the tools package.
+At a high level, the radar sensor supplies frames to the PSoC 6 over SPI. The embedded inference pipeline evaluates the incoming data and assigns confidence scores to supported gestures. When the application identifies a relevant gesture, the modified firmware converts the classification into an external GPIO/UART event.
 
-Install a terminal emulator if you do not have one. Instructions in this document use [Tera Term](https://teratermproject.github.io/index-en.html).
+This keeps the time-sensitive sensing and ML inference local to the PSoC while giving the rest of the system a much simpler interface.
 
-This example requires no additional software or tools.
+---
 
+## Hardware
 
-## Using the code example
+- **Infineon CY8CKIT-062S2-AI** PSoC 6 AI Evaluation Kit
+- **Infineon XENSIV BGT60TR13C** 60 GHz radar sensor
+- External controller/system receiving GPIO and UART events
+- USB connection for programming, debugging, and serial output
 
+---
 
-### Create the project
+## Software & Tools
 
-The ModusToolbox&trade; tools package provides the Project Creator as both a GUI tool and a command line tool.
+- **C**
+- **ModusToolbox 3.4+**
+- **DEEPCRAFT Studio / DEEPCRAFT-generated model**
+- GNU Arm Embedded toolchain
+- Git / GitHub
 
-<details><summary><b>Use Project Creator GUI</b></summary>
+The reference application targets the `CY8CKIT-062S2-AI` board and uses the GNU Arm Embedded compiler by default.
 
-1. Open the Project Creator GUI tool
+---
 
-   There are several ways to do this, including launching it from the dashboard or from inside the Eclipse IDE. For more details, see the [Project Creator user guide](https://www.infineon.com/ModusToolboxProjectCreator) (locally available at *{ModusToolbox&trade; install directory}/tools_{version}/project-creator/docs/project-creator.pdf*)
+## How the Gesture Pipeline Works
 
-2. On the **Choose Board Support Package (BSP)** page, select a kit supported by this code example. See [Supported kits](#supported-kits-make-variable-target)
+The reference firmware captures radar data at approximately **200 Hz**. Once enough frames have been collected, the data is passed to the embedded inference engine. The model then produces confidence scores for the supported gesture classes.
 
-   > **Note:** To use this code example for a kit not listed here, you may need to update the source files. If the kit does not have the required resources, the application may not work
+Conceptually, the pipeline is:
 
-3. On the **Select Application** page:
+```text
+Radar frames
+    ↓
+Frame buffering / preprocessing
+    ↓
+DEEPCRAFT model inference
+    ↓
+Gesture confidence scores
+    ↓
+Gesture decision
+    ↓
+GPIO + UART event
+```
 
-   a. Select the **Applications(s) Root Path** and the **Target IDE**
+The model files in `models/` can be replaced with compatible models generated by DEEPCRAFT Studio, although changes to the data-feeding pipeline may be required for models with different frame rates, input shapes, or memory requirements.
 
-      > **Note:** Depending on how you open the Project Creator tool, these fields may be pre-selected for you
+---
 
-   b. Select this code example from the list by enabling its check box
+## Integration Changes
 
-      > **Note:** You can narrow the list of displayed examples by typing in the filter box
+### GPIO Output
 
-   c. (Optional) Change the suggested **New Application Name** and **New BSP Name**
+A GPIO output was added so gesture detection can produce an immediate hardware-level signal. This is useful when the downstream device does not need the full classifier output and only needs to know that a valid trigger occurred.
 
-   d. Click **Create** to complete the application creation process
+Advantages of the GPIO path include:
 
-</details>
+- very low interface complexity,
+- minimal software overhead on the receiving controller,
+- deterministic hardware signaling, and
+- easy observation with a logic analyzer or oscilloscope during debugging.
 
+### UART Output
 
-<details><summary><b>Use Project Creator CLI</b></summary>
+UART output was also added to carry gesture-event information digitally. Unlike the GPIO path, UART can communicate more than a simple trigger state and therefore provides a path for distinguishing event types or adding additional metadata later.
 
-The 'project-creator-cli' tool can be used to create applications from a CLI terminal or from within batch files or shell scripts. This tool is available in the *{ModusToolbox&trade; install directory}/tools_{version}/project-creator/* directory.
+Using both interfaces provides flexibility: GPIO can handle a simple fast trigger while UART can provide a richer software-facing event channel.
 
-Use a CLI terminal to invoke the 'project-creator-cli' tool. On Windows, use the command-line 'modus-shell' program provided in the ModusToolbox&trade; installation instead of a standard Windows command-line application. This shell provides access to all ModusToolbox&trade; tools. You can access it by typing "modus-shell" in the search box in the Windows menu. In Linux and macOS, you can use any terminal application.
+---
 
-The following example clones the "[mtb-example-ml-deepcraft-deploy-radar](https://github.com/Infineon/mtb-example-ml-deepcraft-deploy-radar)" application with the desired name "DeployRadarModel" configured for the *CY8CKIT-062S2-AI* BSP into the specified working directory, *C:/mtb_projects*:
+## Repository Layout
 
-   ```
-   project-creator-cli --board-id CY8CKIT-062S2-AI --app-id mtb-example-ml-deepcraft-deploy-radar --user-app-name DeployRadarModel --target-dir "C:/mtb_projects"
-   ```
+The most relevant project files are:
 
-The 'project-creator-cli' tool has the following arguments:
+```text
+PSOC-Trigger1/
+├── main.c              Main application and gesture-event integration
+├── radar_settings.h    Radar configuration
+├── models/             Embedded DEEPCRAFT model files
+├── images/             Reference documentation media
+├── deps/               ModusToolbox dependencies
+├── Makefile            ModusToolbox build configuration
+├── project_info.json   Project metadata
+└── README.md            Project documentation
+```
 
-Argument | Description | Required/optional
----------|-------------|-----------
-`--board-id` | Defined in the <id> field of the [BSP](https://github.com/Infineon?q=bsp-manifest&type=&language=&sort=) manifest | Required
-`--app-id`   | Defined in the <id> field of the [CE](https://github.com/Infineon?q=ce-manifest&type=&language=&sort=) manifest | Required
-`--target-dir`| Specify the directory in which the application is to be created if you prefer not to use the default current working directory | Optional
-`--user-app-name`| Specify the name of the application if you prefer to have a name other than the example's default name | Optional
+Some of the repository structure and support files are inherited directly from the Infineon ModusToolbox example.
 
-<br>
+---
 
-> **Note:** The project-creator-cli tool uses the `git clone` and `make getlibs` commands to fetch the repository and import the required libraries. For details, see the "Project creator tools" section of the [ModusToolbox&trade; tools package user guide](https://www.infineon.com/ModusToolboxUserGuide) (locally available at {ModusToolbox&trade; install directory}/docs_{version}/mtb_user_guide.pdf).
+## Building and Programming
 
-</details>
+### Requirements
 
+- ModusToolbox 3.4 or later
+- CY8CKIT-062S2-AI board support package
+- GNU Arm Embedded toolchain
+- PSoC 6 AI Evaluation Kit connected through KitProg3
 
-### Open the project
+After ModusToolbox and the required board support packages are installed, the application can be built and programmed from the ModusToolbox IDE or command line.
 
-After the project has been created, you can open it in your preferred development environment.
+```bash
+make program TOOLCHAIN=GCC_ARM
+```
 
+The upstream Infineon project contains complete instructions for creating the ModusToolbox workspace, configuring supported IDEs, programming the board, and debugging the reference application:
 
-<details><summary><b>Eclipse IDE</b></summary>
+[Infineon DEEPCRAFT Radar Deployment Example →](https://github.com/Infineon/mtb-example-ml-deepcraft-deploy-radar)
 
-If you opened the Project Creator tool from the included Eclipse IDE, the project will open in Eclipse automatically.
+---
 
-For more details, see the [Eclipse IDE for ModusToolbox&trade; user guide](https://www.infineon.com/MTBEclipseIDEUserGuide) (locally available at *{ModusToolbox&trade; install directory}/docs_{version}/mt_ide_user_guide.pdf*).
+## Testing and Debugging
 
-</details>
+During development, the system can be observed at several points:
 
+1. **Radar/inference output** — verify that the expected gesture class is being detected.
+2. **UART output** — confirm that the intended event data is transmitted after detection.
+3. **GPIO output** — observe the output pin using a logic analyzer, oscilloscope, or receiving controller.
+4. **Receiving system** — verify that the downstream hardware responds correctly to the event.
 
-<details><summary><b>Visual Studio (VS) Code</b></summary>
+Breaking the pipeline into these stages makes it easier to distinguish an ML-classification problem from an interface or downstream-system problem.
 
-Launch VS Code manually, and then open the generated *{project-name}.code-workspace* file located in the project directory.
+---
 
-For more details, see the [Visual Studio Code for ModusToolbox&trade; user guide](https://www.infineon.com/MTBVSCodeUserGuide) (locally available at *{ModusToolbox&trade; install directory}/docs_{version}/mt_vscode_user_guide.pdf*).
+## Design Decisions
 
-</details>
+### Why perform inference on the PSoC?
 
+Keeping radar processing and classification on the sensor-side microcontroller means the rest of the system does not need to process raw radar data. Instead, it sees a small, well-defined event interface.
 
-<details><summary><b>Arm&reg; Keil&reg; µVision&reg;</b></summary>
+This reduces:
 
-Double-click the generated *{project-name}.cprj* file to launch the Keil&reg; µVision&reg; IDE.
+- inter-processor bandwidth,
+- processing requirements on the host,
+- coupling between the radar implementation and the rest of the system, and
+- the amount of radar-specific code required elsewhere.
 
-For more details, see the [Arm&reg; Keil&reg; µVision&reg; for ModusToolbox&trade; user guide](https://www.infineon.com/MTBuVisionUserGuide) (locally available at *{ModusToolbox&trade; install directory}/docs_{version}/mt_uvision_user_guide.pdf*).
+### Why expose both GPIO and UART?
 
-</details>
+The interfaces serve different purposes.
 
+| Interface | Best suited for |
+| --- | --- |
+| GPIO | Fast, simple trigger/event signaling |
+| UART | Gesture identity, debugging, and extensible event data |
 
-<details><summary><b>IAR Embedded Workbench</b></summary>
+Using both also makes system bring-up easier because the simple hardware trigger can be verified independently of the higher-level serial protocol.
 
-Open IAR Embedded Workbench manually, and create a new project. Then select the generated *{project-name}.ipcf* file located in the project directory.
+---
 
-For more details, see the [IAR Embedded Workbench for ModusToolbox&trade; user guide](https://www.infineon.com/MTBIARUserGuide) (locally available at *{ModusToolbox&trade; install directory}/docs_{version}/mt_iar_user_guide.pdf*).
+## Limitations and Future Improvements
 
-</details>
+This repository is currently a project integration/prototype rather than a production-ready gesture-recognition subsystem. Useful next steps would include:
 
+- defining a documented UART packet format,
+- adding explicit timing/debounce behavior for repeated detections,
+- recording detection accuracy and false-trigger rates,
+- measuring end-to-end trigger latency,
+- adding automated or repeatable interface tests,
+- documenting the exact external GPIO pinout and electrical interface, and
+- evaluating custom-trained gesture models for the final use case.
 
-<details><summary><b>Command line</b></summary>
+These measurements would make it easier to compare firmware/model revisions quantitatively rather than evaluating them only through manual testing.
 
-If you prefer to use the CLI, open the appropriate terminal, and navigate to the project directory. On Windows, use the command-line 'modus-shell' program; on Linux and macOS, you can use any terminal application. From there, you can run various `make` commands.
+---
 
-For more details, see the [ModusToolbox&trade; tools package user guide](https://www.infineon.com/ModusToolboxUserGuide) (locally available at *{ModusToolbox&trade; install directory}/docs_{version}/mtb_user_guide.pdf*).
+## Upstream Project and Attribution
 
-</details>
+This work is derived from Infineon's **DEEPCRAFT Studio Deploy Model: Radar** code example:
 
+- [Infineon reference repository](https://github.com/Infineon/mtb-example-ml-deepcraft-deploy-radar)
+- [DEEPCRAFT Studio](https://www.imagimob.com/studio)
+- [Infineon ModusToolbox](https://www.infineon.com/modustoolbox)
 
-## Operation
+The reference implementation provides the PSoC 6 radar acquisition, inference framework, example model, and associated support code. The modifications in this repository focus on adapting that example to operate as a gesture-trigger interface within a larger embedded system.
 
-
-1. Connect the board to your PC using the provided USB cable through the KitProg3 USB connector. The example is set up to use the CY8CKIT-062S2-AI kit.
-
-2. Open a terminal program and select the KitProg3 COM port. Set the serial port parameters to 8N1 and 115200 baud
-
-3. Program the board using one of the following:
-
-   <details><summary><b>Using Eclipse IDE</b></summary>
-
-      1. Select the application project in the Project Explorer
-
-      2. In the **Quick Panel**, scroll down, and click **\<Application Name> Program (KitProg3_MiniProg4)**
-   </details>
-
-
-   <details><summary><b>In other IDEs</b></summary>
-
-   Follow the instructions in your preferred IDE.
-
-   </details>
-
-
-   <details><summary><b>Using CLI</b></summary>
-
-     From the terminal, execute the `make program` command to build and program the application using the default toolchain to the default target. The default toolchain is specified in the application's Makefile but you can override this value manually:
-      ```
-      make program TOOLCHAIN=<toolchain>
-      ```
-
-      Example:
-      ```
-      make program TOOLCHAIN=GCC_ARM
-      ```
-   </details>
-
-4. After programming, the application starts automatically. Confirm that "DEEPCRAFT Radar Model Example" is displayed on the UART terminal
-
-   **Figure 1. Terminal output on program startup**
-
-   ![](images/terminal.png)
-
-5. Perform push or circle gestures and observe that the model detects and reports the correct activity. For proper detection, orient the sensor on the board in the same way in which it is trained. **Figure 2** and **Figure 3** show an example video on how to perform the gestures
-
-   **Figure 2. Performing a push gesture**
-
-   ![](images/push.gif)
-   
-   <br>
-   
-   **Figure 3. Performing a circle gesture**
-
-   ![](images/circle.gif)
-
-
-## Debugging
-
-You can debug the example to step through the code.
-
-
-<details><summary><b>In Eclipse IDE</b></summary>
-
-Use the **\<Application Name> Debug (KitProg3_MiniProg4)** configuration in the **Quick Panel**. For details, see the "Program and debug" section in the [Eclipse IDE for ModusToolbox&trade; user guide](https://www.infineon.com/MTBEclipseIDEUserGuide).
-
-> **Note:** **(Only while debugging)** On the CM4 CPU, some code in `main()` may execute before the debugger halts at the beginning of `main()`. This means that some code executes twice – once before the debugger stops execution, and again after the debugger resets the program counter to the beginning of `main()`. See [PSOC&trade; 6 MCU: Code in main() executes before the debugger halts at the first line of main()](https://community.infineon.com/docs/DOC-21143) to learn about this and for the workaround.
-
-</details>
-
-
-<details><summary><b>In other IDEs</b></summary>
-
-Follow the instructions in your preferred IDE.
-
-</details>
-
-
-## Design and implementation
-
-In this example, the firmware reads the data from a radar sensor (XENSIV&trade; 60 GHz BGT60TR13C) to detect gestures.
-
-The application captures data from a radar sensor at 200 Hz input frequency. Once at least 10 frames of data have been captured, the inference engine runs to determine the gesture that is occurring. Each possible gesture is assigned a confidence score. The confidence score output from the inference engine is then displayed on the UART terminal. Currently, the radar configuration settings used in this application match the radar's 'Default' use case configuration from the DEEPCRAFT&trade; Studio. To configure the radar for other use cases, see the *radar_settings.h* file.
-
-> **Note:** The radar model provided in this example is not production ready and is provided here for reference purpose only. You are expected to develop your own model and replace the files here to quickly test the model.
-
-The *model.c/h* files can be updated to use other models generated by the DEEPCRAFT&trade; Studio. The current model detects simple push and circling gestures using a radar sensor. The data is collected using the tensor streaming protocol (v2) and a PSOC&trade; 6 AI Evaluation Kit with the default settings for the Radar (see [Collecting and labeling data using Radar Sensor](https://developer.imagimob.com/data-preparation/data-collection/data-collection-using-new-streaming-firmware/data-collection-radar)). [Machine learning: DEEPCRAFT&trade; Streaming Protocol](https://github.com/Infineon/mtb-example-ml-deepcraft-streaming-protocol) can be used to capture additional sensor data for training the model or create a new dataset for a different type of model. Open DEEPCRAFT&trade; Studio to make changes and experiment further.
-
-> **Note:** The radar models of large size or higher frame rate may not work as expected in this application by simply replacing the *model.c/h* files. The mechanism of feeding the radar data to the `IMAI_enqueue()` function model may need to be adjusted in this application to match the model use case.
-
-
-### Resources and settings
-
-**Table 1. Application resources**
-
-Resource  |  Alias/object     |    Purpose
-:-------- | :-------------    | :------------
-UART (HAL)|cy_retarget_io_uart_obj| UART HAL object used by retarget-io for the debug UART port
-SPI (HAL) | spi_obj           | SPI HAL object used to communicate with the radar
-
-
-<br>
-
-
-## Related resources
-
-Resources  | Links
------------|----------------------------------
-Application notes  | [AN228571](https://www.infineon.com/AN228571) – Getting started with PSOC&trade; 6 MCU on ModusToolbox&trade; <br>  [AN215656](https://www.infineon.com/AN215656) – PSOC&trade; 6 MCU: Dual-CPU system design
-Code examples  | [Using ModusToolbox&trade;](https://github.com/Infineon/Code-Examples-for-ModusToolbox-Software) on GitHub
-Device documentation | [PSOC&trade; 6 MCU datasheets](https://documentation.infineon.com/html/psoc6/bnm1651211483724.html) <br> [PSOC&trade; 6 technical reference manuals](https://documentation.infineon.com/html/psoc6/zrs1651212645947.html)
-Development kits | Select your kits from the [Evaluation board finder](https://www.infineon.com/cms/en/design-support/finder-selection-tools/product-finder/evaluation-board)
-Libraries on GitHub  | [mtb-pdl-cat1](https://github.com/Infineon/mtb-pdl-cat1) – Peripheral Driver Library (PDL)  <br> [mtb-hal-cat1](https://github.com/Infineon/mtb-hal-cat1) – Hardware Abstraction Layer (HAL) library <br> [retarget-io](https://github.com/Infineon/retarget-io) – Utility library to retarget STDIO messages to a UART port
-Middleware on GitHub  | [psoc6-middleware](https://github.com/Infineon/modustoolbox-software#psoc-6-middleware-libraries) – Links to all PSOC&trade; 6 MCU middleware
-Tools  | [ModusToolbox&trade;](https://www.infineon.com/modustoolbox) – ModusToolbox&trade; software is a collection of easy-to-use libraries and tools enabling rapid development with Infineon MCUs for applications ranging from wireless and cloud-connected systems, edge AI/ML, embedded sense and control, to wired USB connectivity using PSOC&trade; Industrial/IoT MCUs, AIROC&trade; Wi-Fi and Bluetooth&reg; connectivity devices, XMC&trade; Industrial MCUs, and EZ-USB&trade;/EZ-PD&trade; wired connectivity controllers. ModusToolbox&trade; incorporates a comprehensive set of BSPs, HAL, libraries, configuration tools, and provides support for industry-standard IDEs to fast-track your embedded application development
-
-<br>
-
-
-## Other resources
-
-Infineon provides a wealth of data at [www.infineon.com](https://www.infineon.com) to help you select the right device, and quickly and effectively integrate it into your design.
-
-
-## Document history
-
-Document title: *CE241419* – *DEEPCRAFT&trade; Studio Deploy Model: Radar*
-
- Version | Description of change
- ------- | ---------------------
- 1.0.0   | New code example
-<br>
-
-
-All referenced product or service names and trademarks are the property of their respective owners.
-
-The Bluetooth&reg; word mark and logos are registered trademarks owned by Bluetooth SIG, Inc., and any use of such marks by Infineon is under license.
-
-PSOC&trade;, formerly known as PSoC&trade;, is a trademark of Infineon Technologies. Any references to PSoC&trade; in this document or others shall be deemed to refer to PSOC&trade;.
-
----------------------------------------------------------
-
-© Cypress Semiconductor Corporation, 2025. This document is the property of Cypress Semiconductor Corporation, an Infineon Technologies company, and its affiliates ("Cypress").  This document, including any software or firmware included or referenced in this document ("Software"), is owned by Cypress under the intellectual property laws and treaties of the United States and other countries worldwide.  Cypress reserves all rights under such laws and treaties and does not, except as specifically stated in this paragraph, grant any license under its patents, copyrights, trademarks, or other intellectual property rights.  If the Software is not accompanied by a license agreement and you do not otherwise have a written agreement with Cypress governing the use of the Software, then Cypress hereby grants you a personal, non-exclusive, nontransferable license (without the right to sublicense) (1) under its copyright rights in the Software (a) for Software provided in source code form, to modify and reproduce the Software solely for use with Cypress hardware products, only internally within your organization, and (b) to distribute the Software in binary code form externally to end users (either directly or indirectly through resellers and distributors), solely for use on Cypress hardware product units, and (2) under those claims of Cypress's patents that are infringed by the Software (as provided by Cypress, unmodified) to make, use, distribute, and import the Software solely for use with Cypress hardware products.  Any other use, reproduction, modification, translation, or compilation of the Software is prohibited.
-<br>
-TO THE EXTENT PERMITTED BY APPLICABLE LAW, CYPRESS MAKES NO WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, WITH REGARD TO THIS DOCUMENT OR ANY SOFTWARE OR ACCOMPANYING HARDWARE, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.  No computing device can be absolutely secure.  Therefore, despite security measures implemented in Cypress hardware or software products, Cypress shall have no liability arising out of any security breach, such as unauthorized access to or use of a Cypress product. CYPRESS DOES NOT REPRESENT, WARRANT, OR GUARANTEE THAT CYPRESS PRODUCTS, OR SYSTEMS CREATED USING CYPRESS PRODUCTS, WILL BE FREE FROM CORRUPTION, ATTACK, VIRUSES, INTERFERENCE, HACKING, DATA LOSS OR THEFT, OR OTHER SECURITY INTRUSION (collectively, "Security Breach").  Cypress disclaims any liability relating to any Security Breach, and you shall and hereby do release Cypress from any claim, damage, or other liability arising from any Security Breach.  In addition, the products described in these materials may contain design defects or errors known as errata which may cause the product to deviate from published specifications. To the extent permitted by applicable law, Cypress reserves the right to make changes to this document without further notice. Cypress does not assume any liability arising out of the application or use of any product or circuit described in this document. Any information provided in this document, including any sample design information or programming code, is provided only for reference purposes.  It is the responsibility of the user of this document to properly design, program, and test the functionality and safety of any application made of this information and any resulting product.  "High-Risk Device" means any device or system whose failure could cause personal injury, death, or property damage.  Examples of High-Risk Devices are weapons, nuclear installations, surgical implants, and other medical devices.  "Critical Component" means any component of a High-Risk Device whose failure to perform can be reasonably expected to cause, directly or indirectly, the failure of the High-Risk Device, or to affect its safety or effectiveness.  Cypress is not liable, in whole or in part, and you shall and hereby do release Cypress from any claim, damage, or other liability arising from any use of a Cypress product as a Critical Component in a High-Risk Device. You shall indemnify and hold Cypress, including its affiliates, and its directors, officers, employees, agents, distributors, and assigns harmless from and against all claims, costs, damages, and expenses, arising out of any claim, including claims for product liability, personal injury or death, or property damage arising from any use of a Cypress product as a Critical Component in a High-Risk Device. Cypress products are not intended or authorized for use as a Critical Component in any High-Risk Device except to the limited extent that (i) Cypress's published data sheet for the product explicitly states Cypress has qualified the product for use in a specific High-Risk Device, or (ii) Cypress has given you advance written authorization to use the product as a Critical Component in the specific High-Risk Device and you have signed a separate indemnification agreement.
-<br>
-Cypress, the Cypress logo, and combinations thereof, ModusToolbox, PSoC, CAPSENSE, EZ-USB, F-RAM, and TRAVEO are trademarks or registered trademarks of Cypress or a subsidiary of Cypress in the United States or in other countries. For a more complete list of Cypress trademarks, visit www.infineon.com. Other names and brands may be claimed as property of their respective owners.
+See the repository's `LICENSE` file for licensing information.
