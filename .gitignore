@@ -7,6 +7,11 @@
 # which files to ignore in whatever form your VCS requires. If you do not check your
 # code into a VCS, you can ignore the .gitignore file.
 
+# Local editor/index caches
+.cache/
+.ninja_log
+compile_commands.json
+
 # ModusToolbox library repos or information about library dependencies
 libs/
 
@@ -51,7 +56,7 @@ openocd.tcl
 # Uncomment this if not using project connections
 # *.ipcf
 
-# Comment this out if using custom argument variables
+# Comment this out if you use custom argument variables
 *.custom_argvars
 
 # IAR Debugger Settings
