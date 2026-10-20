@@ -6,7 +6,7 @@ The firmware performs radar-based gesture classification on the PSoC 6 and expos
 
 > This repository is based on Infineon's [`mtb-example-ml-deepcraft-deploy-radar`](https://github.com/Infineon/mtb-example-ml-deepcraft-deploy-radar) example. The upstream project provides the radar acquisition and DEEPCRAFT inference framework; this repository contains my modifications for system integration and custom gesture recognition.
 
-- [View the portfolio case study →](https://firefly10000001.github.io/projects/radar-gesture.html)
+- [View the portfolio case study →](https://firefly-haven.github.io/projects/radar-gesture.html)
 - [View the full Project Infineon-X repository →](https://github.com/Infineon-X/infineon-x)
 
 ---
